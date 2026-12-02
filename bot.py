@@ -19,6 +19,7 @@ state = {}  # chat_id -> {"mode": ..., ...}
 OY = ["", "Yanvar", "Fevral", "Mart", "Aprel", "May", "Iyun", "Iyul", "Avgust", "Sentabr", "Oktabr", "Noyabr", "Dekabr"]
 ICON = {"paid": "🟢", "partial": "🟡", "unpaid": "🔴", "none": "⚪️"}
 
+BTN_APP = "📱 Ilovani ochish"
 BTN_REPORT, BTN_SOON, BTN_PAY, BTN_IN, BTN_DEBT, BTN_ALL = (
     "📊 Bu oy", "⏰ Yaqin to'lovlar", "💸 To'lov qildim", "💰 Pul keldi", "👥 Qarzdor mijozlar", "🏦 Qolgan qarzlar")
 
@@ -95,7 +96,7 @@ def main_kb():
     rows = [[BTN_REPORT, BTN_SOON], [BTN_PAY, BTN_IN], [BTN_DEBT, BTN_ALL]]
     kb = [[{"text": t} for t in r] for r in rows]
     if WEBAPP_URL:
-        kb.insert(0, [{"text": "📱 Ilovani ochish", "web_app": {"url": WEBAPP_URL}}])
+        kb.insert(0, [{"text": BTN_APP}])
     return {"keyboard": kb, "resize_keyboard": True}
 
 
@@ -261,6 +262,9 @@ def handle_message(msg):
              main_kb())
         if WEBAPP_URL:
             send(chat, "📱 Ilovani shu tugma orqali oching:", inline=[[{"text": "📱 Ilovani ochish", "web_app": {"url": WEBAPP_URL}}]])
+        return
+    if text in (BTN_APP, "/app"):
+        send(chat, "📱 Ilovani ochish uchun bosing:", inline=[[{"text": "📱 Ilovani ochish", "web_app": {"url": WEBAPP_URL}}]])
         return
     if text in (BTN_REPORT, "/oy"):
         send(chat, report_text(), main_kb()); return
