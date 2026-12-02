@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Moliya</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+:root{
+  --bg:var(--tg-theme-bg-color,#fff);--bg2:var(--tg-theme-secondary-bg-color,#f1f2f6);
+  --tx:var(--tg-theme-text-color,#111);--hint:var(--tg-theme-hint-color,#8a8f98);
+  --acc:var(--tg-theme-button-color,#2f7cf6);--acctx:var(--tg-theme-button-text-color,#fff);
+  --green:#1f9d55;--amber:#d08a00;--red:#d93b3b;--card:var(--tg-theme-section-bg-color,var(--bg));
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;font:15px/1.35 -apple-system,system-ui,Segoe UI,Roboto,Arial,sans-serif;background:var(--bg2);color:var(--tx);padding-bottom:76px}
+header{position:sticky;top:0;z-index:5;background:var(--bg2);padding:10px 14px 6px;display:flex;align-items:center;justify-content:space-between}
+header b{font-size:17px}
+.mon{display:flex;align-items:center;gap:6px}
+.mon button{border:0;background:var(--card);color:var(--tx);width:32px;height:32px;border-radius:10px;font-size:16px}
+.mon span{min-width:110px;text-align:center;font-weight:600}
+main{padding:4px 12px}
+.card{background:var(--card);border-radius:14px;padding:12px 14px;margin:8px 0}
+.card h3{margin:0 0 8px;font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--hint);font-weight:600}
+.kpis{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.kpi{background:var(--card);border-radius:14px;padding:10px 12px}
+.kpi small{color:var(--hint);font-size:12px;display:block}
+.kpi b{font-size:18px;font-variant-numeric:tabular-nums}
+.bar{height:8px;background:var(--bg2);border-radius:6px;overflow:hidden;margin-top:8px}
+.bar i{display:block;height:100%;background:var(--green);border-radius:6px}
+.row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 0;border-top:1px solid color-mix(in srgb,var(--hint) 18%,transparent)}
+.row:first-of-type{border-top:0}
+.row .l{min-width:0}
+.row .l div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:500}
+.row .l small{color:var(--hint);font-size:12px}
+.row .r{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.row .r small{display:block;color:var(--hint);font-size:12px}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;vertical-align:1px}
+.paid{background:var(--green)}.partial{background:var(--amber)}.unpaid{background:var(--red)}.none{background:var(--hint)}
+.red{color:var(--red)}.green{color:var(--green)}.amber{color:var(--amber)}
+.btn{display:block;width:100%;border:0;border-radius:12px;padding:12px;font-size:15px;font-weight:600;background:var(--acc);color:var(--acctx);margin-top:10px}
+.btn.sec{background:var(--bg2);color:var(--tx)}
+.btn.del{background:transparent;color:var(--red)}
+.mini{border:0;background:var(--bg2);color:var(--acc);border-radius:9px;padding:6px 10px;font-size:13px;font-weight:600}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--card);border-top:1px solid color-mix(in srgb,var(--hint) 20%,transparent);padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;border:0;background:none;color:var(--hint);padding:8px 0 10px;font-size:11px}
+nav button span{display:block;font-size:20px}
+nav button.on{color:var(--acc)}
+.sheet-bg{position:fixed;inset:0;background:#0006;z-index:20;display:none}
+.sheet{position:fixed;left:0;right:0;bottom:0;z-index:21;background:var(--bg);border-radius:18px 18px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom));max-height:88vh;overflow:auto;transform:translateY(105%);transition:transform .2s}
+.sheet.open{transform:none}
+.sheet h2{margin:0 0 12px;font-size:18px}
+label{display:block;font-size:13px;color:var(--hint);margin:10px 0 4px}
+input,select{width:100%;padding:11px 12px;border-radius:11px;border:1px solid color-mix(in srgb,var(--hint) 30%,transparent);background:var(--bg2);color:var(--tx);font-size:16px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.chips button{border:0;background:var(--bg2);color:var(--tx);padding:7px 10px;border-radius:9px;font-size:13px}
+.fab{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0}
+.fab .btn{margin:0}
+.empty{color:var(--hint);text-align:center;padding:14px 0}
+.seg{display:flex;background:var(--card);border-radius:11px;padding:3px;margin:8px 0}
+.seg button{flex:1;border:0;background:none;color:var(--tx);padding:8px;border-radius:9px;font-size:14px}
+.seg button.on{background:var(--acc);color:var(--acctx)}
+.toast{position:fixed;left:50%;top:14px;transform:translateX(-50%);background:#222d;color:#fff;padding:9px 14px;border-radius:10px;z-index:40;font-size:14px;display:none}
+</style>
+</head>
+<body>
+<header>
+  <b id="title">Moliya</b>
+  <div class="mon"><button onclick="shiftMonth(-1)">‹</button><span id="mon"></span><button onclick="shiftMonth(1)">›</button></div>
+</header>
+<main id="main"><div class="empty">Yuklanmoqda…</div></main>
+<nav>
+  <button data-t="home" class="on" onclick="tab('home')"><span>🏠</span>Bosh</button>
+  <button data-t="loans" onclick="tab('loans')"><span>🏦</span>Kreditlar</button>
+  <button data-t="clients" onclick="tab('clients')"><span>👥</span>Mijozlar</button>
+  <button data-t="hist" onclick="tab('hist')"><span>🧾</span>Tarix</button>
+  <button data-t="set" onclick="tab('set')"><span>⚙️</span>Sozlama</button>
+</nav>
+<div class="sheet-bg" id="sbg" onclick="closeSheet()"></div>
+<div class="sheet" id="sheet"></div>
+<div class="toast" id="toast"></div>
+<script>
+const tg = window.Telegram ? Telegram.WebApp : null;
+if (tg) { tg.ready(); tg.expand(); }
+const OY = ["","Yanvar","Fevral","Mart","Aprel","May","Iyun","Iyul","Avgust","Sentabr","Oktabr","Noyabr","Dekabr"];
+const ST = {paid:"To'landi",partial:"Qisman",unpaid:"To'lanmagan",none:"—"};
+const now = new Date(Date.now() + (5*60 + new Date().getTimezoneOffset())*60000);
+const todayISO = `${now.getFullYear()}-${p2(now.getMonth()+1)}-${p2(now.getDate())}`;
+let month = todayISO.slice(0,7), cur = 'home', R = null, S = null, histKind = 'loan';
+
+function p2(n){return String(n).padStart(2,'0')}
+function fmt(x){return Math.round(x||0).toLocaleString('ru-RU').replace(/ /g,' ')}
+function mname(m){return OY[+m.slice(5,7)]+' '+m.slice(0,4)}
+function ddmm(d){return d? d.slice(8,10)+'.'+d.slice(5,7):''}
+function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function addMonth(m,k){let y=+m.slice(0,4),mo=+m.slice(5,7)-1+k;y+=Math.floor(mo/12);mo=((mo%12)+12)%12;return y+'-'+p2(mo+1)}
+function toast(t){const e=document.getElementById('toast');e.textContent=t;e.style.display='block';setTimeout(()=>e.style.display='none',1800)}
+function haptic(){try{tg&&tg.HapticFeedback.notificationOccurred('success')}catch(e){}}
+
+async function api(path, body){
+  const o = {headers:{'X-Init-Data': tg ? tg.initData : ''}};
+  if (body){o.method='POST';o.headers['Content-Type']='application/json';o.body=JSON.stringify(body)}
+  const r = await fetch(path,o); const j = await r.json();
+  if(!r.ok) throw new Error(j.error||'Xato');
+  return j;
+}
+
+function shiftMonth(k){month=addMonth(month,k);load()}
+function tab(t){cur=t;document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));load()}
+
+async function load(){
+  document.getElementById('mon').textContent = mname(month);
+  try{
+    if(cur==='home'){R=await api('/api/report?month='+month);const s=await api('/api/soon?days=14');home(s)}
+    if(cur==='loans'){R=await api('/api/report?month='+month);loansView()}
+    if(cur==='clients'){R=await api('/api/report?month='+month);clientsView()}
+    if(cur==='hist'){histView(await api(`/api/journal?kind=${histKind}&month=${month}`))}
+    if(cur==='set'){S=await api('/api/settings');setView()}
+  }catch(e){document.getElementById('main').innerHTML=`<div class="card empty">⚠️ ${esc(e.message)}<br><small>Ilovani bot ichidan oching.</small></div>`}
+}
+function M(html){document.getElementById('main').innerHTML=html}
+
+function home(s){
+  const t=R.totals, pct=t.plan?Math.min(100,t.paid/t.plan*100):0, ipct=t.income_plan?Math.min(100,t.income_covered/t.income_plan*100):0;
+  let h=`<div class="kpis">
+   <div class="kpi"><small>To'lash kerak</small><b>${fmt(t.plan)}</b></div>
+   <div class="kpi"><small>Hali qoldi</small><b class="${t.left>0?'red':'green'}">${fmt(t.left)}</b></div>
+   <div class="kpi"><small>Shu oyda kelgan pul</small><b>${fmt(t.cash_in)}</b></div>
+   <div class="kpi"><small>Qo'lda qolishi kerak</small><b class="${t.cash_after<0?'red':''}">${fmt(t.cash_after)}</b></div></div>
+  <div class="card"><h3>Kredit to'lovlari · ${pct.toFixed(0)}%</h3><div class="bar"><i style="width:${pct}%"></i></div>
+   <small style="color:var(--hint)">To'landi ${fmt(t.paid)} / ${fmt(t.plan)}</small>
+   <h3 style="margin-top:12px">Mijozlardan · ${ipct.toFixed(0)}%</h3><div class="bar"><i style="width:${ipct}%;background:var(--acc)"></i></div>
+   <small style="color:var(--hint)">Yopildi ${fmt(t.income_covered)} / ${fmt(t.income_plan)} · umumiy qarz ${fmt(t.client_debt)}</small></div>
+  <div class="fab"><button class="btn" onclick="payForm()">💸 To'lov qildim</button><button class="btn" onclick="inForm()">💰 Pul keldi</button></div>`;
+  const items=[...s.overdue.map(x=>({...x,od:1})),...s.upcoming];
+  h+=`<div class="card"><h3>Yaqin to'lovlar</h3>`+(items.length?items.map(x=>`<div class="row" onclick="payForm(${x.loan_id},${Math.round(x.left)})">
+    <div class="l"><div>${esc(x.loan)}</div><small class="${x.od?'red':''}">${x.od?'Muddati o\'tgan · ':''}${x.date===todayISO?'BUGUN':ddmm(x.date)}${x.usd?` · $${x.usd}`:''}</small></div>
+    <div class="r"><b>${fmt(x.left)}</b></div></div>`).join(''):`<div class="empty">✅ 14 kun ichida to'lanmagan to'lov yo'q</div>`)+`</div>`;
+  M(h);
+}
+
+function loansView(){
+  let h=`<div class="card"><h3>${mname(month)} · kreditlar</h3>`;
+  for(const l of R.loans){
+    h+=`<div class="row" onclick="loanSheet(${l.id})"><div class="l"><div><span class="dot ${l.status}"></span>${esc(l.name)}</div>
+      <small>${l.due_dates.map(ddmm).join(', ')||'grafik yo\'q'} · ${ST[l.status]}</small></div>
+      <div class="r"><b>${fmt(l.plan)}</b><small>${l.left>0.5?'qoldi '+fmt(l.left):(l.paid?'to\'landi '+fmt(l.paid):'')}</small></div></div>`;
+  }
+  h+=`</div><button class="btn" onclick="payForm()">💸 To'lov qo'shish</button>`;
+  api('/api/debts').then(d=>{
+    const tot=d.reduce((a,b)=>a+b.left,0);
+    M(h+`<div class="card"><h3>Rejadagi qolgan to'lovlar · ${fmt(tot)}</h3>`+d.filter(x=>x.left>0.5).map(x=>`<div class="row"><div class="l"><div>${esc(x.name)}</div><small>oxirgi: ${x.last?x.last.slice(0,7):'—'}</small></div><div class="r"><b>${fmt(x.left)}</b></div></div>`).join('')+`</div>`);
+  });
+  M(h);
+}
+
+async function loanSheet(id){
+  const l=R.loans.find(x=>x.id===id); const rows=await api('/api/schedule?loan_id='+id);
+  const fut=rows.filter(r=>r.due_date.slice(0,7)>=month);
+  let h=`<h2>${esc(l.name)}</h2><div class="kpis"><div class="kpi"><small>${mname(month)} rejasi</small><b>${fmt(l.plan)}</b></div><div class="kpi"><small>To'landi</small><b>${fmt(l.paid)}</b></div></div>
+   <button class="btn" onclick="payForm(${id},${Math.round(l.left)})">💸 To'lov qo'shish</button>
+   <div class="card" style="padding:4px 0"><h3 style="padding:8px 0 0">To'lov grafigi</h3>`+
+   (fut.length?fut.map(r=>`<div class="row" onclick='schedForm(${JSON.stringify(r)})'><div class="l"><div>${ddmm(r.due_date)}.${r.due_date.slice(2,4)}</div><small>${r.include?'':'rejaga kirmaydi'}</small></div><div class="r"><b class="${r.include?'':'amber'}">${r.currency==='USD'?'$'+r.amount:fmt(r.amount)}</b></div></div>`).join(''):'<div class="empty">Grafik yo\'q</div>')+
+   `</div><button class="btn sec" onclick='schedForm({loan_id:${id}})'>＋ Grafikka to'lov qo'shish</button>`;
+  openSheet(h);
+}
+
+function schedForm(r){
+  const isNew=!r.id;
+  openSheet(`<h2>${isNew?'Grafikka qo\'shish':'Grafikni o\'zgartirish'}</h2>
+   <label>Sana</label><input type="date" id="f_d" value="${r.due_date||todayISO}">
+   <label>Summa</label><input inputmode="decimal" id="f_a" value="${r.amount??''}">
+   <label>Valyuta</label><select id="f_c"><option ${r.currency!=='USD'?'selected':''}>UZS</option><option ${r.currency==='USD'?'selected':''}>USD</option></select>
+   ${isNew?`<label>Necha oy takrorlansin</label><input inputmode="numeric" id="f_n" value="1">`:`<label>Rejaga kiradimi?</label><select id="f_i"><option value="1" ${r.include?'selected':''}>Ha</option><option value="0" ${!r.include?'selected':''}>Yo'q</option></select>`}
+   <button class="btn" onclick="saveSched(${r.id||0},${r.loan_id})">Saqlash</button>
+   ${isNew?'':`<button class="btn del" onclick="del('schedule',${r.id})">O'chirish</button>`}`);
+}
+async function saveSched(id,loan){
+  const b={id,loan_id:loan,due_date:val('f_d'),amount:num(val('f_a')),currency:val('f_c')};
+  if(id)b.include=+val('f_i');else b.repeat=+val('f_n')||1;
+  await api('/api/schedule/save',b);done('Saqlandi');
+}
+
+function clientsView(){
+  const cs=[...R.clients].sort((a,b)=>b.debt-a.debt);
+  let h=`<div class="kpis"><div class="kpi"><small>Kutilgan (oy)</small><b>${fmt(R.totals.income_plan)}</b></div><div class="kpi"><small>Umumiy qarz</small><b class="red">${fmt(R.totals.client_debt)}</b></div></div>
+   <button class="btn" onclick="inForm()">💰 Pul keldi</button><div class="card"><h3>${mname(month)}</h3>`;
+  for(const c of cs){
+    const d=c.debt>0.5?`<span class="red">qarz ${fmt(c.debt)} · ${c.debt_months.toFixed(1)} oy</span>`:(c.debt<-0.5?`<span class="green">oldindan ${(-c.debt_months).toFixed(1)} oy</span>`:'<span class="green">qarzi yo\'q</span>');
+    h+=`<div class="row" onclick="inForm(${c.id})"><div class="l"><div><span class="dot ${c.month_status}"></span>${esc(c.name)}</div><small>${d}</small></div>
+     <div class="r"><b>${fmt(c.fee)}</b><small>${c.last_payment?'oxirgi '+ddmm(c.last_payment):'to\'lov yo\'q'}</small></div></div>`;
+  }
+  M(h+`</div>`);
+}
+
+function histView(rows){
+  let h=`<div class="seg"><button class="${histKind==='loan'?'on':''}" onclick="histKind='loan';load()">Kredit to'lovlari</button><button class="${histKind==='client'?'on':''}" onclick="histKind='client';load()">Kelgan pullar</button></div><div class="card">`;
+  h+=rows.length?rows.map(r=>`<div class="row"><div class="l"><div>${esc(r.name)}</div><small>${ddmm(r.pay_date)}.${r.pay_date.slice(0,4)}${r.month&&r.month!==r.pay_date.slice(0,7)?' · '+mname(r.month)+' uchun':''}${r.note?' · '+esc(r.note):''}</small></div>
+   <div class="r"><b>${fmt(r.amount)}</b><small><button class="mini" style="color:var(--red)" onclick="del('${histKind}',${r.id})">O'chirish</button></small></div></div>`).join(''):`<div class="empty">${mname(month)} uchun yozuv yo'q</div>`;
+  h+=`<div class="row"><div class="l"><b>Jami</b></div><div class="r"><b>${fmt(rows.reduce((a,b)=>a+b.amount,0))}</b></div></div></div>`;
+  M(h);
+}
+
+function setView(){
+  let h=`<div class="card"><h3>Umumiy</h3>
+   <label>Dollar kursi (so'm)</label><input inputmode="decimal" id="s_r" value="${S.usd_rate}">
+   <label>Ertalabki eslatma soati</label><input inputmode="numeric" id="s_h" value="${S.remind_hour}">
+   <label>Kechki eslatma soati</label><input inputmode="numeric" id="s_e" value="${S.evening_hour}">
+   <label>Necha kun oldin eslatsin</label><input inputmode="numeric" id="s_d" value="${S.remind_days}">
+   <button class="btn" onclick="saveSet()">Saqlash</button></div>
+   <div class="card"><h3>Mijozlar</h3>`+S.clients.map(c=>`<div class="row" onclick='clientForm(${JSON.stringify(c)})'><div class="l"><div>${c.active?'':'🚫 '}${esc(c.name)}</div><small>eski qarz ${fmt(c.old_debt)}</small></div><div class="r"><b>${fmt(c.monthly_fee)}</b></div></div>`).join('')+
+   `<button class="btn sec" onclick="clientForm({})">＋ Mijoz qo'shish</button></div>
+   <div class="card"><h3>Kreditlar</h3>`+S.loans.map(l=>`<div class="row" onclick='loanForm(${JSON.stringify(l)})'><div class="l"><div>${l.active?'':'🚫 '}${esc(l.name)}</div><small>${esc(l.bank)} · ${esc(l.note)}</small></div><div class="r">›</div></div>`).join('')+
+   `<button class="btn sec" onclick="loanForm({})">＋ Kredit qo'shish</button></div>
+   <div class="card"><small style="color:var(--hint)">Excel faylni olish uchun botga /export yozing. Mijozlar qarzi ${mname(S.start_month)} dan boshlab hisoblanadi.</small></div>`;
+  M(h);
+}
+async function saveSet(){await api('/api/settings',{usd_rate:val('s_r'),remind_hour:val('s_h'),evening_hour:val('s_e'),remind_days:val('s_d')});haptic();toast('Saqlandi');load()}
+function clientForm(c){
+  openSheet(`<h2>${c.id?'Mijoz':'Yangi mijoz'}</h2><label>Nomi</label><input id="c_n" value="${esc(c.name||'')}">
+   <label>Oylik summa</label><input inputmode="decimal" id="c_f" value="${c.monthly_fee??''}">
+   <label>Eski qarz (${mname(S.start_month)} gacha)</label><input inputmode="decimal" id="c_o" value="${c.old_debt??0}">
+   ${c.id?`<label>Holati</label><select id="c_a"><option value="1" ${c.active?'selected':''}>Faol</option><option value="0" ${!c.active?'selected':''}>Faol emas (hisobga olinmaydi)</option></select>`:''}
+   <button class="btn" onclick="saveClient(${c.id||0})">Saqlash</button>`);
+}
+async function saveClient(id){await api('/api/client/save',{id,name:val('c_n'),monthly_fee:num(val('c_f')),old_debt:num(val('c_o')||0),active:id?+val('c_a'):1});done('Saqlandi')}
+function loanForm(l){
+  openSheet(`<h2>${l.id?'Kredit':'Yangi kredit'}</h2><label>Nomi</label><input id="l_n" value="${esc(l.name||'')}">
+   <label>Bank</label><input id="l_b" value="${esc(l.bank||'')}"><label>Izoh</label><input id="l_t" value="${esc(l.note||'')}">
+   ${l.id?`<label>Holati</label><select id="l_a"><option value="1" ${l.active?'selected':''}>Faol</option><option value="0" ${!l.active?'selected':''}>Yopilgan</option></select>`:''}
+   <button class="btn" onclick="saveLoan(${l.id||0})">Saqlash</button>${l.id?'':'<small style="color:var(--hint)">Saqlagach, Kreditlar bo\'limida grafigini qo\'shing.</small>'}`);
+}
+async function saveLoan(id){await api('/api/loan/save',{id,name:val('l_n'),bank:val('l_b'),note:val('l_t'),active:id?+val('l_a'):1});done('Saqlandi')}
+
+function payForm(loanId, amount){
+  const opts=R.loans.map(l=>`<option value="${l.id}" ${l.id===loanId?'selected':''}>${esc(l.name)}${l.left>0.5?' · '+fmt(l.left):''}</option>`).join('');
+  openSheet(`<h2>💸 To'lov qildim</h2><label>Kredit</label><select id="p_l" onchange="payHint()">${opts}</select>
+   <label>Summa</label><input inputmode="decimal" id="p_a" value="${amount||''}" placeholder="masalan 2080207"><div class="chips" id="p_h"></div>
+   <label>To'lov sanasi</label><input type="date" id="p_d" value="${todayISO}">
+   <label>Qaysi oy uchun</label><input type="month" id="p_m" value="${month}">
+   <label>Izoh</label><input id="p_n" placeholder="ixtiyoriy">
+   <button class="btn" onclick="savePay()">Saqlash</button>`);
+  payHint();
+}
+function payHint(){const l=R.loans.find(x=>x.id==val('p_l'));document.getElementById('p_h').innerHTML=l&&l.left>0.5?`<button onclick="document.getElementById('p_a').value=${Math.round(l.left)}">Qolgan: ${fmt(l.left)}</button>`:''}
+async function savePay(){const a=num(val('p_a'));if(!a)return toast('Summani kiriting');
+  await api('/api/loan_payment',{loan_id:+val('p_l'),amount:a,date:val('p_d'),month:val('p_m'),note:val('p_n')});done("To'lov yozildi")}
+
+function inForm(cid){
+  const opts=R.clients.map(c=>`<option value="${c.id}" ${c.id===cid?'selected':''}>${esc(c.name)}${c.debt>0.5?' · qarz '+fmt(c.debt):''}</option>`).join('');
+  openSheet(`<h2>💰 Pul keldi</h2><label>Mijoz</label><select id="i_c" onchange="inHint()">${opts}</select>
+   <label>Summa</label><input inputmode="decimal" id="i_a" placeholder="bir necha oylik bo'lsa ham jami summa"><div class="chips" id="i_h"></div>
+   <label>Sana</label><input type="date" id="i_d" value="${todayISO}"><label>Izoh</label><input id="i_n" placeholder="ixtiyoriy">
+   <button class="btn" onclick="saveIn()">Saqlash</button>`);
+  inHint();
+}
+function inHint(){const c=R.clients.find(x=>x.id==val('i_c'));if(!c)return;
+  let h=[1,2,3,4].map(n=>`<button onclick="document.getElementById('i_a').value=${Math.round(c.fee*n)}">${n} oy: ${fmt(c.fee*n)}</button>`).join('');
+  if(c.debt>0.5)h+=`<button onclick="document.getElementById('i_a').value=${Math.round(c.debt)}">Butun qarz: ${fmt(c.debt)}</button>`;
+  document.getElementById('i_h').innerHTML=h}
+async function saveIn(){const a=num(val('i_a'));if(!a)return toast('Summani kiriting');
+  await api('/api/client_payment',{client_id:+val('i_c'),amount:a,date:val('i_d'),note:val('i_n')});done('Yozildi')}
+
+async function del(kind,id){
+  const go=()=>api('/api/delete',{kind,id}).then(()=>done("O'chirildi"));
+  if(tg&&tg.showConfirm) tg.showConfirm("O'chirilsinmi?",ok=>ok&&go()); else if(confirm("O'chirilsinmi?")) go();
+}
+function val(id){const e=document.getElementById(id);return e?e.value.trim():''}
+function num(s){s=String(s).toLowerCase().replace(/\s/g,'').replace(',','.');let k=1;
+  if(/mln$|m$/.test(s)){k=1e6;s=s.replace(/mln$|m$/,'')} else if(/k$/.test(s)){k=1e3;s=s.slice(0,-1)}
+  const v=parseFloat(s)*k;return isFinite(v)&&v>0?v:0}
+function openSheet(h){const s=document.getElementById('sheet');s.innerHTML=h;document.getElementById('sbg').style.display='block';requestAnimationFrame(()=>s.classList.add('open'))}
+function closeSheet(){document.getElementById('sheet').classList.remove('open');document.getElementById('sbg').style.display='none'}
+function done(t){haptic();closeSheet();toast('✅ '+t);load()}
+window.addEventListener('unhandledrejection',e=>toast('⚠️ '+(e.reason&&e.reason.message||'Xato')));
+load();
+</script>
+</body>
+</html>
