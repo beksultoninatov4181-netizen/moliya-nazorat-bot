@@ -104,11 +104,11 @@ def migrate():
             c.execute("ALTER TABLE schedule ADD COLUMN principal REAL")
         c.commit()
         c.close()
-    if get_setting("principal_migrated"):
+    if get_setting("principal_migrated_v2"):
         return
     data = load_seed()
-    if not data:
-        return
+    if not data or not any(l.get("start_balance") is not None for l in data.get("loans", [])):
+        return  # seed'da asosiy qarz ma'lumoti yo'q — keyingi ishga tushishda qayta uriniladi
     ids = {r["name"]: r["id"] for r in q("SELECT id,name FROM loans")}
     for l in data["loans"]:
         if l["name"] not in ids:
@@ -117,12 +117,12 @@ def migrate():
             ex("UPDATE loans SET start_balance=? WHERE id=?", (l["start_balance"], ids[l["name"]]))
     for x in data["schedule"]:
         if x.get("principal") is not None:
-            ex("UPDATE schedule SET principal=? WHERE loan_id=? AND due_date=? AND principal IS NULL",
+            ex("UPDATE schedule SET principal=? WHERE loan_id=? AND due_date=?",
                (x["principal"], ids[x["loan"]], x["date"]))
     for k, v in data.get("settings", {}).items():
         if get_setting(k) is None:
             set_setting(k, v)
-    set_setting("principal_migrated", True)
+    set_setting("principal_migrated_v2", True)
 
 
 def init():
@@ -151,7 +151,7 @@ def seed(data):
            (ids[s["loan"]], s["date"], s["amount"], s.get("currency", "UZS"), s.get("include", 1), s.get("principal")))
     for cl in data["clients"]:
         ex("INSERT OR IGNORE INTO clients(name,monthly_fee,old_debt) VALUES(?,?,?)", (cl["name"], cl["fee"], cl.get("old_debt", 0)))
-    set_setting("principal_migrated", True)
+    set_setting("principal_migrated_v2", True)
     for p in data.get("loan_payments", []):
         add_loan_payment(ids[p["loan"]], p["amount"], p["date"], p.get("month"), p.get("note", ""))
     cids = {r["name"]: r["id"] for r in q("SELECT id,name FROM clients")}
