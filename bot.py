@@ -158,13 +158,15 @@ def debtors_text():
 
 
 def all_debts_text():
-    rows = db.debts_summary()
-    lines = ["🏦 <b>Rejadagi qolgan to'lovlar</b> (shu oydan boshlab):"]
+    rows = sorted(db.debts_summary(), key=lambda x: -x["principal_left"])
+    lines = ["🏦 <b>Asosiy qarz qoldig'i</b> (foizsiz):"]
     for x in rows:
-        if x["left"] > 0.5:
-            lines.append(f"• {x['name']}: <b>{fmt(x['left'])}</b> (oxirgi: {x['last'][:7] if x['last'] else '—'})")
-    lines.append(f"\nJami: <b>{fmt(sum(x['left'] for x in rows))}</b>")
-    lines.append("<i>Kredit karta va Axiom grafigi kiritilmagan — ilovadan qo'shishingiz mumkin.</i>")
+        if x["principal_left"] > 0.5:
+            end = f" · tugaydi {x['last'][:7]}" if x["last"] else ""
+            lines.append(f"• {x['name']}: <b>{fmt(x['principal_left'])}</b>{end}")
+    lines.append(f"\nJami asosiy qarz: <b>{fmt(sum(x['principal_left'] for x in rows))}</b>")
+    lines.append(f"Grafik bo'yicha qolgan to'lovlar (foizi bilan): {fmt(sum(x['left'] for x in rows))}")
+    lines.append("<i>Kredit karta va Axiom'da grafik yo'q — qoldiq har to'lovda kamayadi.</i>")
     return "\n".join(lines)
 
 

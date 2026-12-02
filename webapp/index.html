@@ -148,8 +148,10 @@ function loansView(){
   }
   h+=`</div><button class="btn" onclick="payForm()">💸 To'lov qo'shish</button>`;
   api('/api/debts').then(d=>{
-    const tot=d.reduce((a,b)=>a+b.left,0);
-    M(h+`<div class="card"><h3>Rejadagi qolgan to'lovlar · ${fmt(tot)}</h3>`+d.filter(x=>x.left>0.5).map(x=>`<div class="row"><div class="l"><div>${esc(x.name)}</div><small>oxirgi: ${x.last?x.last.slice(0,7):'—'}</small></div><div class="r"><b>${fmt(x.left)}</b></div></div>`).join('')+`</div>`);
+    d.sort((a,b)=>b.principal_left-a.principal_left);
+    const tot=d.reduce((a,b)=>a+b.principal_left,0), fut=d.reduce((a,b)=>a+b.left,0);
+    M(h+`<div class="card"><h3>Asosiy qarz qoldig'i · ${fmt(tot)}</h3>`+d.filter(x=>x.principal_left>0.5).map(x=>`<div class="row"><div class="l"><div>${esc(x.name)}</div><small>${x.last?'tugaydi '+x.last.slice(0,7):'grafik yo\'q'}</small></div><div class="r"><b>${fmt(x.principal_left)}</b><small>boshida ${fmt(x.start)}</small></div></div>`).join('')+
+      `<div class="row"><div class="l"><small>Grafik bo'yicha qolgan to'lovlar (foizi bilan)</small></div><div class="r"><small>${fmt(fut)}</small></div></div></div>`);
   });
   M(h);
 }
@@ -227,10 +229,11 @@ async function saveClient(id){await api('/api/client/save',{id,name:val('c_n'),m
 function loanForm(l){
   openSheet(`<h2>${l.id?'Kredit':'Yangi kredit'}</h2><label>Nomi</label><input id="l_n" value="${esc(l.name||'')}">
    <label>Bank</label><input id="l_b" value="${esc(l.bank||'')}"><label>Izoh</label><input id="l_t" value="${esc(l.note||'')}">
+   <label>Boshlang'ich asosiy qarz qoldig'i (bo'sh = grafikdan hisoblanadi)</label><input inputmode="decimal" id="l_s" value="${l.start_balance??''}">
    ${l.id?`<label>Holati</label><select id="l_a"><option value="1" ${l.active?'selected':''}>Faol</option><option value="0" ${!l.active?'selected':''}>Yopilgan</option></select>`:''}
    <button class="btn" onclick="saveLoan(${l.id||0})">Saqlash</button>${l.id?'':'<small style="color:var(--hint)">Saqlagach, Kreditlar bo\'limida grafigini qo\'shing.</small>'}`);
 }
-async function saveLoan(id){await api('/api/loan/save',{id,name:val('l_n'),bank:val('l_b'),note:val('l_t'),active:id?+val('l_a'):1});done('Saqlandi')}
+async function saveLoan(id){await api('/api/loan/save',{id,name:val('l_n'),bank:val('l_b'),note:val('l_t'),start_balance:val('l_s')?num(val('l_s')):'',active:id?+val('l_a'):1});done('Saqlandi')}
 
 function payForm(loanId, amount){
   const opts=R.loans.map(l=>`<option value="${l.id}" ${l.id===loanId?'selected':''}>${esc(l.name)}${l.left>0.5?' · '+fmt(l.left):''}</option>`).join('');

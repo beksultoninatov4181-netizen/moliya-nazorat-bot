@@ -106,10 +106,14 @@ def api_post(path, b):
         return {"ok": True}
     if path == "/api/loan/save":
         if b.get("id"):
-            db.ex("UPDATE loans SET name=?, bank=?, note=?, active=? WHERE id=?",
-                  (b["name"].strip(), b.get("bank", ""), b.get("note", ""), int(b.get("active", 1)), int(b["id"])))
+            sb = b.get("start_balance")
+            sb = None if sb in ("", None) else num(sb)
+            db.ex("UPDATE loans SET name=?, bank=?, note=?, active=?, start_balance=? WHERE id=?",
+                  (b["name"].strip(), b.get("bank", ""), b.get("note", ""), int(b.get("active", 1)), sb, int(b["id"])))
         else:
-            db.ex("INSERT INTO loans(name,bank,note) VALUES(?,?,?)", (b["name"].strip(), b.get("bank", ""), b.get("note", "")))
+            sb = b.get("start_balance")
+            sb = None if sb in ("", None) else num(sb)
+            db.ex("INSERT INTO loans(name,bank,note,start_balance) VALUES(?,?,?,?)", (b["name"].strip(), b.get("bank", ""), b.get("note", ""), sb))
         return {"ok": True}
     if path == "/api/settings":
         for k in ("usd_rate", "remind_hour", "evening_hour", "remind_days"):

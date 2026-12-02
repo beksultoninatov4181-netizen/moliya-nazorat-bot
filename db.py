@@ -13,9 +13,10 @@ TOL = 1000  # 1 000 so'mdan kam farq to'langan deb hisoblanadi
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT);
-CREATE TABLE IF NOT EXISTS loans (id INTEGER PRIMARY KEY, name TEXT UNIQUE, bank TEXT, note TEXT, active INTEGER DEFAULT 1);
+CREATE TABLE IF NOT EXISTS loans (id INTEGER PRIMARY KEY, name TEXT UNIQUE, bank TEXT, note TEXT, active INTEGER DEFAULT 1,
+    start_balance REAL);
 CREATE TABLE IF NOT EXISTS schedule (id INTEGER PRIMARY KEY, loan_id INTEGER, due_date TEXT, amount REAL,
-    currency TEXT DEFAULT 'UZS', include INTEGER DEFAULT 1);
+    currency TEXT DEFAULT 'UZS', include INTEGER DEFAULT 1, principal REAL);
 CREATE TABLE IF NOT EXISTS loan_payments (id INTEGER PRIMARY KEY, loan_id INTEGER, pay_date TEXT, month TEXT,
     amount REAL, note TEXT, created TEXT);
 CREATE TABLE IF NOT EXISTS clients (id INTEGER PRIMARY KEY, name TEXT UNIQUE, monthly_fee REAL, old_debt REAL DEFAULT 0,
@@ -81,6 +82,49 @@ def ex(sql, args=()):
             c.close()
 
 
+def load_seed():
+    b64 = os.environ.get("SEED_B64", "").strip()
+    if b64:
+        import base64, gzip
+        return json.loads(gzip.decompress(base64.b64decode(b64)).decode("utf-8"))
+    if os.path.exists(SEED_PATH):
+        return json.load(open(SEED_PATH, encoding="utf-8"))
+    return None
+
+
+def migrate():
+    """Eski bazaga yangi ustunlarni qo'shadi va seed'dan asosiy qarz ma'lumotlarini to'ldiradi."""
+    with _lock:
+        c = conn()
+        cols = {r[1] for r in c.execute("PRAGMA table_info(loans)")}
+        if "start_balance" not in cols:
+            c.execute("ALTER TABLE loans ADD COLUMN start_balance REAL")
+        cols = {r[1] for r in c.execute("PRAGMA table_info(schedule)")}
+        if "principal" not in cols:
+            c.execute("ALTER TABLE schedule ADD COLUMN principal REAL")
+        c.commit()
+        c.close()
+    if get_setting("principal_migrated"):
+        return
+    data = load_seed()
+    if not data:
+        return
+    ids = {r["name"]: r["id"] for r in q("SELECT id,name FROM loans")}
+    for l in data["loans"]:
+        if l["name"] not in ids:
+            ids[l["name"]] = ex("INSERT INTO loans(name,bank,note) VALUES(?,?,?)", (l["name"], l.get("bank", ""), l.get("note", "")))
+        if l.get("start_balance") is not None:
+            ex("UPDATE loans SET start_balance=? WHERE id=?", (l["start_balance"], ids[l["name"]]))
+    for x in data["schedule"]:
+        if x.get("principal") is not None:
+            ex("UPDATE schedule SET principal=? WHERE loan_id=? AND due_date=? AND principal IS NULL",
+               (x["principal"], ids[x["loan"]], x["date"]))
+    for k, v in data.get("settings", {}).items():
+        if get_setting(k) is None:
+            set_setting(k, v)
+    set_setting("principal_migrated", True)
+
+
 def init():
     with _lock:
         c = conn()
@@ -88,27 +132,26 @@ def init():
         empty = c.execute("SELECT COUNT(*) FROM loans").fetchone()[0] == 0
         c.commit()
         c.close()
-    if not empty:
-        return
-    b64 = os.environ.get("SEED_B64", "").strip()
-    if b64:
-        import base64, gzip
-        seed(json.loads(gzip.decompress(base64.b64decode(b64)).decode("utf-8")))
-    elif os.path.exists(SEED_PATH):
-        seed(json.load(open(SEED_PATH, encoding="utf-8")))
+    if empty:
+        data = load_seed()
+        if data:
+            seed(data)
+    migrate()
 
 
 def seed(data):
     for k, v in data["settings"].items():
         set_setting(k, v)
     for l in data["loans"]:
-        ex("INSERT OR IGNORE INTO loans(name,bank,note) VALUES(?,?,?)", (l["name"], l.get("bank", ""), l.get("note", "")))
+        ex("INSERT OR IGNORE INTO loans(name,bank,note,start_balance) VALUES(?,?,?,?)",
+           (l["name"], l.get("bank", ""), l.get("note", ""), l.get("start_balance")))
     ids = {r["name"]: r["id"] for r in q("SELECT id,name FROM loans")}
     for s in data["schedule"]:
-        ex("INSERT INTO schedule(loan_id,due_date,amount,currency,include) VALUES(?,?,?,?,?)",
-           (ids[s["loan"]], s["date"], s["amount"], s.get("currency", "UZS"), s.get("include", 1)))
+        ex("INSERT INTO schedule(loan_id,due_date,amount,currency,include,principal) VALUES(?,?,?,?,?,?)",
+           (ids[s["loan"]], s["date"], s["amount"], s.get("currency", "UZS"), s.get("include", 1), s.get("principal")))
     for cl in data["clients"]:
         ex("INSERT OR IGNORE INTO clients(name,monthly_fee,old_debt) VALUES(?,?,?)", (cl["name"], cl["fee"], cl.get("old_debt", 0)))
+    set_setting("principal_migrated", True)
     for p in data.get("loan_payments", []):
         add_loan_payment(ids[p["loan"]], p["amount"], p["date"], p.get("month"), p.get("note", ""))
     cids = {r["name"]: r["id"] for r in q("SELECT id,name FROM clients")}
@@ -185,6 +228,43 @@ def status(plan, paid):
     if paid > 0:
         return "partial"
     return "unpaid"
+
+
+def principal_uzs(row, r=None):
+    r = r or rate()
+    p = row.get("principal")
+    if p is None:
+        p = row["amount"]
+    return p * (r if row["currency"] == "USD" else 1)
+
+
+def loan_principal_left(loan, r=None):
+    """Asosiy qarz qoldig'i: boshlang'ich qoldiq − to'lovlarning asosiy qarzga ketgan qismi.
+    Har oy to'lovi o'sha oy grafigidagi qatorlarga sana tartibida taqsimlanadi; har qatorda avval foiz,
+    keyin asosiy qarz yopiladi. Rejadan ortiqcha to'lov to'liq asosiy qarzga ketadi."""
+    r = r or rate()
+    rows = q("SELECT * FROM schedule WHERE loan_id=? AND include=1 ORDER BY due_date", (loan["id"],))
+    start = loan.get("start_balance")
+    if start is None:
+        start = sum(principal_uzs(x, r) for x in rows) if rows else 0
+    pays = q("SELECT month, SUM(amount) s FROM loan_payments WHERE loan_id=? GROUP BY month", (loan["id"],))
+    if not rows:
+        return max(0.0, start - sum(p["s"] for p in pays)), start
+    by_month = {}
+    for x in rows:
+        by_month.setdefault(x["due_date"][:7], []).append(x)
+    reduced = 0.0
+    for p in pays:
+        paid = p["s"]
+        cum = 0.0
+        for x in by_month.get(p["month"], []):
+            amt = sched_uzs(x, r)
+            row_paid = max(0.0, min(amt, paid - cum))
+            cum += amt
+            interest = max(0.0, amt - principal_uzs(x, r))
+            reduced += max(0.0, row_paid - interest)
+        reduced += max(0.0, paid - cum)
+    return max(0.0, start - reduced), start
 
 
 def loan_remaining_total(loan_id, r=None):
@@ -296,7 +376,9 @@ def debts_summary():
     r = rate()
     out = []
     for l in loans():
-        out.append({"name": l["name"], "left": loan_remaining_total(l["id"], r),
+        left, start = loan_principal_left(l, r)
+        out.append({"id": l["id"], "name": l["name"], "principal_left": left, "start": start,
+                    "left": loan_remaining_total(l["id"], r),
                     "last": (q("SELECT MAX(due_date) d FROM schedule WHERE loan_id=? AND include=1", (l["id"],), one=True) or {}).get("d")})
     return out
 
