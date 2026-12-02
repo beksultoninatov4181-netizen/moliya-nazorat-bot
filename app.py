@@ -24,16 +24,20 @@ def check_init_data(init_data):
     if DEV:
         return bot.ADMIN_ID or 1
     if not init_data or not bot.TOKEN:
+        print("auth: initData bo'sh", len(init_data or ""))
         return None
     pairs = dict(urllib.parse.parse_qsl(init_data, keep_blank_values=True))
     h = pairs.pop("hash", None)
     if not h:
+        print("auth: hash yo'q, maydonlar:", sorted(pairs))
         return None
     check = "\n".join(f"{k}={v}" for k, v in sorted(pairs.items()))
     secret = hmac.new(b"WebAppData", bot.TOKEN.encode(), hashlib.sha256).digest()
     if not hmac.compare_digest(hmac.new(secret, check.encode(), hashlib.sha256).hexdigest(), h):
+        print("auth: imzo mos emas, maydonlar:", sorted(pairs))
         return None
     if time.time() - int(pairs.get("auth_date", "0")) > 7 * 24 * 3600:
+        print("auth: eskirgan")
         return None
     try:
         return json.loads(pairs.get("user", "{}")).get("id")
@@ -116,8 +120,9 @@ def api_post(path, b):
 
 
 class H(BaseHTTPRequestHandler):
-    def log_message(self, *a):
-        pass
+    def log_message(self, fmt, *a):
+        if "/api/" in (self.path or ""):
+            print("http:", fmt % a)
 
     def _send(self, code, body, ctype="application/json; charset=utf-8"):
         data = body if isinstance(body, bytes) else json.dumps(body, ensure_ascii=False).encode()
@@ -131,6 +136,8 @@ class H(BaseHTTPRequestHandler):
     def _auth(self):
         uid = check_init_data(self.headers.get("X-Init-Data", ""))
         if not uid or (bot.ADMIN_ID and uid != bot.ADMIN_ID):
+            if uid:
+                print("auth: boshqa foydalanuvchi", uid)
             self._send(403, {"error": "Ruxsat yo'q"})
             return False
         return True

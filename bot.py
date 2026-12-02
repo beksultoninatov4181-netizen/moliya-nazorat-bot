@@ -9,9 +9,9 @@ import datetime as dt
 
 import db
 
-TOKEN = os.environ.get("BOT_TOKEN", "")
+TOKEN = os.environ.get("BOT_TOKEN", "").strip()
 ADMIN_ID = int(os.environ.get("ADMIN_ID", "0") or 0)
-WEBAPP_URL = os.environ.get("WEBAPP_URL", "")
+WEBAPP_URL = os.environ.get("WEBAPP_URL", "").strip()
 API = f"https://api.telegram.org/bot{TOKEN}/"
 
 state = {}  # chat_id -> {"mode": ..., ...}
@@ -259,6 +259,8 @@ def handle_message(msg):
         send(chat, "Salom! Men sizning kredit va daromad yordamchingizman.\n\n"
                    "Har kuni ertalab yaqinlashayotgan to'lovlarni, kechqurun esa to'lanmay qolganlarini eslataman.",
              main_kb())
+        if WEBAPP_URL:
+            send(chat, "📱 Ilovani shu tugma orqali oching:", inline=[[{"text": "📱 Ilovani ochish", "web_app": {"url": WEBAPP_URL}}]])
         return
     if text in (BTN_REPORT, "/oy"):
         send(chat, report_text(), main_kb()); return
