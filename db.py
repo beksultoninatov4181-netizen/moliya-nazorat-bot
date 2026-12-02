@@ -151,7 +151,8 @@ def seed(data):
            (ids[s["loan"]], s["date"], s["amount"], s.get("currency", "UZS"), s.get("include", 1), s.get("principal")))
     for cl in data["clients"]:
         ex("INSERT OR IGNORE INTO clients(name,monthly_fee,old_debt) VALUES(?,?,?)", (cl["name"], cl["fee"], cl.get("old_debt", 0)))
-    set_setting("principal_migrated_v2", True)
+    if any(l.get("start_balance") is not None for l in data["loans"]):
+        set_setting("principal_migrated_v2", True)
     for p in data.get("loan_payments", []):
         add_loan_payment(ids[p["loan"]], p["amount"], p["date"], p.get("month"), p.get("note", ""))
     cids = {r["name"]: r["id"] for r in q("SELECT id,name FROM clients")}
